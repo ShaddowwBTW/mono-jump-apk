@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ЧОРНО-БІЛИЙ СТРИБОК</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background: #f4f5f7;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .mono-card {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(10, 10, 10, 0.14);
+      box-shadow: 0 10px 28px rgba(10, 10, 10, 0.08);
+    }
+    .btn-black {
+      background: #0a0a0a;
+      color: #ffffff;
+      border: 1px solid #0a0a0a;
+      box-shadow: 0 8px 22px rgba(10, 10, 10, 0.22);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .btn-black:active { transform: scale(0.96); background: #262626; }
+    #popText {
+      position: fixed; left: 50%; top: 32%;
+      transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 25;
+      font-weight: 900; font-size: 1.15rem; letter-spacing: 0.08em;
+      color: #0a0a0a; text-shadow: 0 2px 12px rgba(255, 255, 255, 0.95);
+      opacity: 0; transition: opacity 0.18s ease, transform 0.42s ease;
+    }
+  </style>
+</head>
+<body class="text-neutral-950">
+  <canvas id="gameCanvas"></canvas>
+  <div id="popText">+1</div>
+
+  <header class="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between p-3 sm:p-5">
+    <div class="mono-card rounded-2xl px-4 py-2.5 flex items-center gap-4">
+      <div>
+        <div class="text-[10px] font-extrabold uppercase tracking-widest text-neutral-500">Рахунок</div>
+        <div id="hudScore" class="text-2xl sm:text-3xl font-black tabular-nums leading-none text-neutral-950">0</div>
+      </div>
+      <div class="h-8 w-px bg-neutral-300"></div>
+      <div>
+        <div class="text-[10px] font-extrabold uppercase tracking-widest text-neutral-500">Рекорд</div>
+        <div id="hudBest" class="text-lg sm:text-xl font-extrabold tabular-nums leading-none text-neutral-800">0</div>
+      </div>
+    </div>
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button id="quickRestartBtn" type="button" class="mono-card rounded-2xl px-3.5 py-3 text-xs font-black uppercase tracking-wider text-neutral-900 active:scale-95 transition">Рестарт</button>
+      <button id="muteBtn" type="button" aria-label="Звук" class="mono-card rounded-2xl p-3 text-neutral-900 active:scale-95 transition">
+        <svg id="iconOn" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="iconOff" class="w-5 h-5 hidden text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <footer class="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4">
+    <div class="mono-card rounded-full px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-700">
+      Затисни екран або Space • Відпусти для стрибка
+    </div>
+  </footer>
+
+  <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-5 bg-white/75 backdrop-blur-sm">
+    <div class="mono-card w-full max-w-sm rounded-3xl p-6 text-center flex flex-col items-center gap-4">
+      <div class="text-[11px] font-black uppercase tracking-widest text-neutral-500">3D Мінімалізм</div>
+      <h1 class="text-3xl font-black tracking-tight text-neutral-950">ЧОРНО-БІЛИЙ СТРИБОК</h1>
+      <p class="text-sm text-neutral-600 leading-relaxed">
+        Затискай екран, щоб накопичити силу стрибка та приземлитися на наступний чорний блок. +1 за стрибок, +2 за точний центр.
+      </p>
+      <button id="startBtn" type="button" class="btn-black w-full rounded-2xl py-4 text-sm font-black uppercase tracking-widest">Грати</button>
+    </div>
+  </div>
+
+  <div id="gameOverOverlay" class="fixed inset-0 z-30 hidden items-center justify-center p-5 bg-white/80 backdrop-blur-sm">
+    <div class="mono-card w-full max-w-sm rounded-3xl p-6 text-center flex flex-col items-center gap-4">
+      <div id="newRecordTag" class="hidden rounded-full bg-neutral-950 text-white px-3.5 py-1 text-[10px] font-black uppercase tracking-widest">Новий рекорд</div>
+      <h2 class="text-2xl font-black text-neutral-950">Падіння</h2>
+      <div class="w-full grid grid-cols-2 gap-3">
+        <div class="rounded-2xl bg-neutral-100 border border-neutral-200 p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Рахунок</div>
+          <div id="finalScore" class="text-3xl font-black tabular-nums text-neutral-950 mt-0.5">0</div>
+        </div>
+        <div class="rounded-2xl bg-neutral-100 border border-neutral-200 p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Рекорд</div>
+          <div id="finalBest" class="text-3xl font-black tabular-nums text-neutral-950 mt-0.5">0</div>
+        </div>
+      </div>
+      <button id="restartBtn" type="button" class="btn-black w-full rounded-2xl py-4 text-sm font-black uppercase tracking-widest">Ще раз</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('gameCanvas');
+      const hudScoreEl = document.getElementById('hudScore');
+      const hudBestEl = document.getElementById('hudBest');
+      const popTextEl = document.getElementById('popText');
+      const startOverlay = document.getElementById('startOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const newRecordTag = document.getElementById('newRecordTag');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalBestEl = document.getElementById('finalBest');
+      const startBtn = document.getElementById('startBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const quickRestartBtn = document.getElementById('quickRestartBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const iconOn = document.getElementById('iconOn');
+      const iconOff = document.getElementById('iconOff');
+
+      const BEST_KEY = 'mono_jump_best_v2';
+      const MUTE_KEY = 'mono_jump_muted_v2';
+
+      const loadBest = () => {
+        try { const n = parseInt(localStorage.getItem(BEST_KEY) || '0', 10); return Number.isFinite(n) && n > 0 ? n : 0; } catch (_) { return 0; }
+      };
+      const saveBest = (v) => { try { localStorage.setItem(BEST_KEY, String(v)); } catch (_) {} };
+      const loadMuted = () => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (_) { return false; } };
+      const saveMuted = (m) => { try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch (_) {} };
+
+      const sfx = (() => {
+        let ac = null, muted = loadMuted(), chargeOsc = null, chargeGain = null;
+        function ensure() {
+          if (muted) return null;
+          try {
+            if (!ac) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return null;
+              ac = new AC();
+            }
+            if (ac.state === 'suspended') ac.resume().catch(() => {});
+            return ac;
+          } catch (_) { return null; }
+        }
+        function startCharge() {
+          const ctxA = ensure();
+          if (!ctxA || chargeOsc) return;
+          const now = ctxA.currentTime;
+          chargeOsc = ctxA.createOscillator();
+          chargeGain = ctxA.createGain();
+          chargeOsc.type = 'sine';
+          chargeOsc.frequency.setValueAtTime(190, now);
+          chargeGain.gain.setValueAtTime(0.001, now);
+          chargeGain.gain.linearRampToValueAtTime(0.07, now + 0.04);
+          chargeOsc.connect(chargeGain); chargeGain.connect(ctxA.destination);
+          chargeOsc.start(now);
+        }
+        function updateCharge(r) {
+          if (!ac || !chargeOsc) return;
+          chargeOsc.frequency.setTargetAtTime(190 + Math.min(1.2, r) * 520, ac.currentTime, 0.03);
+        }
+        function stopCharge() {
+          if (!ac || !chargeOsc) return;
+          const now = ac.currentTime;
+          chargeGain.gain.setTargetAtTime(0.0001, now, 0.02);
+          chargeOsc.stop(now + 0.07);
+          chargeOsc = null; chargeGain = null;
+        }
+        function tone(f1, f2, dur, type = 'triangle', vol = 0.1) {
+          const ctxA = ensure();
+          if (!ctxA) return;
+          const now = ctxA.currentTime;
+          const osc = ctxA.createOscillator();
+          const g = ctxA.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(f1, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(vol, now + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(g); g.connect(ctxA.destination);
+          osc.start(now); osc.stop(now + dur + 0.02);
+        }
+        function sync() {
+          iconOn.classList.toggle('hidden', muted);
+          iconOff.classList.toggle('hidden', !muted);
+        }
+        return {
+          startCharge, updateCharge, stopCharge,
+          jump() { stopCharge(); tone(320, 680, 0.15, 'sine', 0.1); },
+          land() { tone(140, 52, 0.12, 'triangle', 0.12); },
+          center() { tone(580, 980, 0.2, 'sine', 0.12); },
+          fall() { stopCharge(); tone(220, 44, 0.36, 'sawtooth', 0.12); },
+          setMuted(m) { muted = !!m; saveMuted(muted); if (muted) stopCharge(); sync(); if (!muted) ensure(); },
+          isMuted() { return muted; },
+          sync,
+        };
+      })();
+      sfx.sync();
+
+      const STATE = { START: 'start', IDLE: 'idle', CHARGING: 'charging', JUMPING: 'jumping', FALLING: 'falling', GAMEOVER: 'gameover' };
+      const BLOCK_HEIGHT = 1.5;
+      const BLOCK_TOP_Y = BLOCK_HEIGHT * 0.5;
+      const PLAYER_SIZE = 1.05;
+      const MIN_DIST = 4.2;
+      const MAX_DIST = 11.4;
+
+      let state = STATE.START, bestScore = loadBest(), score = 0, newRecord = false;
+      let blocks = [], currentIndex = 0, nextIndex = 1;
+
+      const player = {
+        x: 0, y: BLOCK_TOP_Y + PLAYER_SIZE * 0.5, z: 0,
+        charge: 0, chargeRate: 0.78, scaleY: 1,
+        jumpStartX: 0, jumpStartZ: 0, jumpTargetX: 0, jumpTargetZ: 0,
+        jumpElapsed: 0, jumpDuration: 0.44, jumpPeak: 3.6,
+        yaw: 0, targetYaw: 0, fallVy: 0, ringTimer: 0, ringX: 0, ringZ: 0,
+      };
+
+      const updateHUD = () => { hudScoreEl.textContent = String(score); hudBestEl.textContent = String(bestScore); };
+      function showPop(txt) {
+        popTextEl.textContent = txt;
+        popTextEl.style.opacity = '1';
+        popTextEl.style.transform = 'translate(-50%, -88%)';
+        clearTimeout(showPop._t);
+        showPop._t = setTimeout(() => { popTextEl.style.opacity = '0'; popTextEl.style.transform = 'translate(-50%, -50%)'; }, 520);
+      }
+
+      function makeBlockData(prev, index) {
+        const axis = Math.random() < 0.5 ? 'x' : 'z';
+        const dist = prev ? MIN_DIST + Math.random() * (MAX_DIST - MIN_DIST) : 0;
+        const x = prev ? prev.x + (axis === 'x' ? -dist : 0) : 0;
+        const z = prev ? prev.z + (axis === 'z' ? -dist : 0) : 0;
+        const w = index === 0 ? 3.6 : 2.3 + Math.random() * 2.1;
+        const d = index === 0 ? 3.6 : 2.3 + Math.random() * 2.1;
+        return { index, x, z, w, d, scaleY: 1, mesh: null };
+      }
+
+      function getNextVector() {
+        const next = blocks[nextIndex], cur = blocks[currentIndex];
+        if (next) {
+          let dx = next.x - player.x, dz = next.z - player.z, len = Math.hypot(dx, dz);
+          if (len < 0.001 && cur) { dx = next.x - cur.x; dz = next.z - cur.z; len = Math.hypot(dx, dz); }
+          if (len > 0.001) return { nx: dx / len, nz: dz / len, dist: len, yaw: Math.atan2(dx / len, dz / len) };
+        }
+        return { nx: Math.sin(player.targetYaw), nz: Math.cos(player.targetYaw), dist: MIN_DIST, yaw: player.targetYaw };
+      }
+
+      function computeTarget(ratio) {
+        const { nx, nz, dist: blockDist, yaw } = getNextVector();
+        const clamped = Math.min(1.18, Math.max(0.06, ratio));
+        const dist = clamped * Math.max(MIN_DIST, Math.min(MAX_DIST * 1.15, blockDist));
+        return { nx, nz, yaw, dist, tx: player.x + nx * dist, tz: player.z + nz * dist };
+      }
+
+      // --- Three.js рендерер ---
+      const rendererApi = (() => {
+        try {
+          const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0xf4f5f7);
+          const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+          const d = 11;
+          const camera = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, 0.1, 120);
+          camera.position.set(16, 16, 16);
+          camera.lookAt(0, 0, 0);
+
+          scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+          const dir = new THREE.DirectionalLight(0xffffff, 0.55);
+          dir.position.set(10, 24, 12);
+          scene.add(dir);
+
+          const blockGroup = new THREE.Group();
+          scene.add(blockGroup);
+
+          const playerMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(PLAYER_SIZE, PLAYER_SIZE, PLAYER_SIZE),
+            new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.35 })
+          );
+          scene.add(playerMesh);
+
+          const blockMat = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.65 });
+          const ringMesh = new THREE.Mesh(
+            new THREE.RingGeometry(0.45, 0.68, 32),
+            new THREE.MeshBasicMaterial({ color: 0x0a0a0a, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+          );
+          ringMesh.rotation.x = -Math.PI / 2;
+          ringMesh.position.y = BLOCK_TOP_Y + 0.03;
+          scene.add(ringMesh);
+
+          function syncBlocks(list) {
+            while (blockGroup.children.length) blockGroup.remove(blockGroup.children[0]);
+            list.forEach(addMesh);
+          }
+          function addMesh(b) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, BLOCK_HEIGHT, b.d), blockMat);
+            m.position.set(b.x, 0, b.z);
+            b.mesh = m;
+            blockGroup.add(m);
+          }
+          function removeMesh(removed) {
+            if (!Array.isArray(removed)) return;
+            removed.forEach((b) => { if (b.mesh) blockGroup.remove(b.mesh); });
+          }
+          function resize() {
+            const w = window.innerWidth, h = Math.max(1, window.innerHeight);
+            r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            r.setSize(w, h, false);
+            const a = w / h;
+            camera.left = -d * a; camera.right = d * a; camera.top = d; camera.bottom = -d;
+            camera.updateProjectionMatrix();
+          }
+          function renderNow() {
+            blocks.forEach((b) => {
+              if (!b.mesh) return;
+              b.scaleY += (1 - b.scaleY) * 0.22;
+              b.mesh.scale.y = b.scaleY;
+              b.mesh.position.y = -(1 - b.scaleY) * BLOCK_HEIGHT * 0.5;
+            });
+            playerMesh.position.set(player.x, player.y, player.z);
+            playerMesh.scale.set(1 + (1 - player.scaleY) * 0.22, player.scaleY, 1 + (1 - player.scaleY) * 0.22);
+            playerMesh.rotation.y = player.yaw;
+
+            if (player.ringTimer > 0) {
+              ringMesh.position.set(player.ringX, BLOCK_TOP_Y + 0.04, player.ringZ);
+              const s = 1 + (0.55 - player.ringTimer) * 3.5;
+              ringMesh.scale.set(s, s, 1);
+              ringMesh.material.opacity = Math.max(0, player.ringTimer / 0.55);
+            } else {
+              ringMesh.material.opacity = 0;
+            }
+
+            const targetCamX = player.x + 16, targetCamZ = player.z + 16;
+            camera.position.x += (targetCamX - camera.position.x) * 0.08;
+            camera.position.z += (targetCamZ - camera.position.z) * 0.08;
+            camera.lookAt(player.x, 0, player.z);
+            r.render(scene, camera);
+          }
+          resize();
+          window.addEventListener('resize', resize);
+          return { mode: 'webgl', onResetWorld: syncBlocks, onSpawnBlock: addMesh, onRemoveBlock: removeMesh, renderNow };
+        } catch (_) {
+          const ctx = canvas.getContext('2d');
+          const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+          resize();
+          window.addEventListener('resize', resize);
+          return {
+            mode: '2d',
+            onResetWorld() {}, onSpawnBlock() {}, onRemoveBlock() {},
+            renderNow() {
+              ctx.fillStyle = '#f4f5f7';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.fillStyle = '#0a0a0a';
+              ctx.fillRect(canvas.width * 0.5 - 22, canvas.height * 0.5 - 22 * player.scaleY, 44, 44 * player.scaleY);
+            },
+          };
+        }
+      })();
+
+      function resetWorld() {
+        rendererApi.onRemoveBlock(blocks);
+        score = 0; newRecord = false; currentIndex = 0; nextIndex = 1;
+        const b0 = makeBlockData(null, 0), b1 = makeBlockData(b0, 1);
+        blocks = [b0, b1];
+        player.x = b0.x; player.z = b0.z;
+        player.y = BLOCK_TOP_Y + PLAYER_SIZE * 0.5;
+        player.charge = 0; player.scaleY = 1; player.fallVy = 0; player.ringTimer = 0;
+        player.targetYaw = Math.atan2(b1.x - b0.x, b1.z - b0.z);
+        player.yaw = player.targetYaw;
+        rendererApi.onResetWorld(blocks);
+        updateHUD();
+      }
+
+      function hideOverlays() {
+        startOverlay.classList.add('hidden'); startOverlay.classList.remove('flex');
+        gameOverOverlay.classList.add('hidden'); gameOverOverlay.classList.remove('flex');
+      }
+
+      function startGame() {
+        resetWorld(); state = STATE.IDLE; hideOverlays();
+        newRecordTag.classList.add('hidden'); rendererApi.renderNow();
+      }
+
+      function beginCharge() {
+        if (state === STATE.START || state === STATE.GAMEOVER) { startGame(); return; }
+        if (state !== STATE.IDLE) return;
+        state = STATE.CHARGING; player.charge = 0; sfx.startCharge();
+      }
+
+      function releaseCharge() {
+        if (state !== STATE.CHARGING) return;
+        sfx.stopCharge();
+        const { yaw, tx, tz, dist } = computeTarget(player.charge);
+        player.targetYaw = yaw; player.yaw = yaw;
+        player.jumpStartX = player.x; player.jumpStartZ = player.z;
+        player.jumpTargetX = tx; player.jumpTargetZ = tz;
+        player.jumpElapsed = 0;
+        player.jumpDuration = 0.34 + Math.min(1, dist / MAX_DIST) * 0.22;
+        player.jumpPeak = 3.2 + Math.min(1, player.charge) * 2.4;
+        state = STATE.JUMPING; sfx.jump();
+      }
+
+      function finishJump() {
+        const cur = blocks[currentIndex], next = blocks[nextIndex], pad = PLAYER_SIZE * 0.42;
+        const onBlock = (b) => b && Math.abs(player.x - b.x) <= b.w * 0.5 + pad && Math.abs(player.z - b.z) <= b.d * 0.5 + pad;
+        const landedNext = next && onBlock(next);
+        const landedCurrent = !landedNext && cur && onBlock(cur);
+
+        if (!landedNext && !landedCurrent) {
+          state = STATE.FALLING; player.fallVy = 0; sfx.fall(); return;
+        }
+        player.y = BLOCK_TOP_Y + PLAYER_SIZE * 0.5; player.scaleY = 0.65; sfx.land();
+
+        if (landedNext) {
+          next.scaleY = 0.86;
+          const isCenter = Math.hypot(player.x - next.x, player.z - next.z) <= 0.55;
+          score += isCenter ? 2 : 1;
+          if (score > bestScore) { bestScore = score; saveBest(bestScore); newRecord = true; }
+          if (isCenter) { player.ringTimer = 0.55; player.ringX = next.x; player.ringZ = next.z; sfx.center(); showPop('+2 ЦЕНТР'); }
+          else showPop('+1');
+
+          currentIndex = next.index;
+          const removed = [];
+          while (blocks.length > 2 && blocks[0].index < currentIndex) removed.push(blocks.shift());
+          rendererApi.onRemoveBlock(removed);
+          currentIndex = Math.max(0, blocks.findIndex((b) => b.index === currentIndex));
+          const fresh = makeBlockData(blocks[currentIndex], blocks[currentIndex].index + 1);
+          blocks.push(fresh); nextIndex = currentIndex + 1;
+          rendererApi.onSpawnBlock(fresh);
+        } else {
+          cur.scaleY = 0.86;
+        }
+        player.targetYaw = getNextVector().yaw;
+        state = STATE.IDLE; player.charge = 0; updateHUD();
+      }
+
+      function stepSimulation(dt) {
+        if (player.ringTimer > 0) player.ringTimer = Math.max(0, player.ringTimer - dt);
+
+        if (state === STATE.START || state === STATE.IDLE) {
+          player.charge = 0;
+          player.scaleY += (1 - player.scaleY) * Math.min(1, dt * 14);
+          player.targetYaw = getNextVector().yaw;
+        } else if (state === STATE.CHARGING) {
+          player.charge = Math.min(1.18, player.charge + player.chargeRate * dt);
+          player.scaleY = 1 - Math.min(1, player.charge) * 0.36;
+          sfx.updateCharge(player.charge);
+          player.targetYaw = getNextVector().yaw;
+        } else if (state === STATE.JUMPING) {
+          player.jumpElapsed += dt;
+          const t = Math.min(1, player.jumpElapsed / player.jumpDuration);
+          const ease = 1 - Math.pow(1 - t, 2.2);
+          player.x = player.jumpStartX + (player.jumpTargetX - player.jumpStartX) * ease;
+          player.z = player.jumpStartZ + (player.jumpTargetZ - player.jumpStartZ) * ease;
+          const arc = 4 * t * (1 - t);
+          player.y = BLOCK_TOP_Y + PLAYER_SIZE * 0.5 + arc * player.jumpPeak;
+          player.scaleY = 1 + arc * 0.16;
+          if (t >= 1) finishJump();
+        } else if (state === STATE.FALLING) {
+          player.fallVy += 26 * dt;
+          player.y -= player.fallVy * dt;
+          if (player.y < -14) {
+            state = STATE.GAMEOVER;
+            finalScoreEl.textContent = String(score);
+            finalBestEl.textContent = String(bestScore);
+            newRecordTag.classList.toggle('hidden', !newRecord);
+            gameOverOverlay.classList.remove('hidden');
+            gameOverOverlay.classList.add('flex');
+          }
+        }
+      }
+
+      // Керування
+      canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); beginCharge(); });
+      window.addEventListener('pointerup', () => releaseCharge());
+      window.addEventListener('pointercancel', () => releaseCharge());
+      window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); beginCharge(); } });
+      window.addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); releaseCharge(); } });
+
+      startBtn.addEventListener('click', startGame);
+      restartBtn.addEventListener('click', startGame);
+      quickRestartBtn.addEventListener('click', startGame);
+      muteBtn.addEventListener('click', () => sfx.setMuted(!sfx.isMuted()));
+
+      resetWorld();
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        stepSimulation(dt);
+        rendererApi.renderNow();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
