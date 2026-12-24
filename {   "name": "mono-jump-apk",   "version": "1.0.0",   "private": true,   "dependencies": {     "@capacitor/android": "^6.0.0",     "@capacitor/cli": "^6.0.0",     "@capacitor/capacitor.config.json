@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.monojump",
+  "appName": "Чорно-білий стрибок",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
